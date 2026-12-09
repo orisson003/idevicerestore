@@ -204,6 +204,7 @@ jobs:
         path: idevicerestore.tar
   build-windows:
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
     defaults:
       run:
         shell: msys2 {0}
@@ -323,9 +324,11 @@ jobs:
             for F in /${{ env.dest }}/bin/$P.dll; do test -f "$F" && cp "$F" dest/${{ env.dest }}/bin/; done
           done
           # pick up anything else under /$dest that ldd can resolve (best effort)
-          for F in dest/${{ env.dest }}/bin/*.exe dest/${{ env.dest }}/bin/*.dll; do
-            ldd "$F" 2>/dev/null | awk '{print $3}' | grep -i "^/${{ env.dest }}/" | while read D; do cp -n "$D" dest/${{ env.dest }}/bin/; done || true
-          done
+          if [ "${{ matrix.arch }}" != "aarch64" ]; then
+            for F in dest/${{ env.dest }}/bin/*.exe dest/${{ env.dest }}/bin/*.dll; do
+              ldd "$F" 2>/dev/null | awk '{print $3}' | grep -i "^/${{ env.dest }}/" | while read D; do cp -n "$D" dest/${{ env.dest }}/bin/; done || true
+            done
+          fi
           ls -la dest/${{ env.dest }}/bin/
           tar -C dest -cf idevicerestore.tar ${{ env.dest }}
     - name: publish artifact
