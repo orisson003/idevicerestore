@@ -13,7 +13,7 @@ jobs:
     - name: install dependencies
       run: |
           sudo apt-get update
-          sudo apt-get install libzip-dev libcurl4-openssl-dev libusb-1.0-0-dev
+          sudo apt-get install libzip-dev libcurl4-openssl-dev libusb-1.0-0-dev patchelf
     - name: prepare environment
       run: |
           echo "target_triplet=`gcc -dumpmachine`" >> $GITHUB_ENV
@@ -81,6 +81,15 @@ jobs:
       run: |
           mkdir -p dest
           DESTDIR=`pwd`/dest make install
+          mkdir -p dest/usr/local/lib
+          for L in libplist-2.0 libimobiledevice-1.0 libimobiledevice-glue-1.0 libirecovery-1.0 libusbmuxd-2.0 libtatsu; do
+            cp -a /usr/local/lib/$L.so.* dest/usr/local/lib/
+          done
+          cp -L "$(ldd dest/usr/local/bin/idevicerestore | awk '/libzip\.so/ {print $3}')" dest/usr/local/lib/
+          patchelf --set-rpath '$ORIGIN/../lib' dest/usr/local/bin/idevicerestore
+          for F in dest/usr/local/lib/*.so.*; do test -L "$F" || patchelf --set-rpath '$ORIGIN' "$F"; done
+          ls -la dest/usr/local/lib/
+          LD_LIBRARY_PATH= ldd dest/usr/local/bin/idevicerestore
           tar -C dest -cf idevicerestore.tar usr
     - name: publish artifact
       uses: actions/upload-artifact@v6
@@ -310,6 +319,14 @@ jobs:
       run: |
           mkdir -p dest
           DESTDIR=`pwd`/dest make install
+          for P in libimobiledevice-1.0 libimobiledevice-glue-1.0 libirecovery-1.0 libplist-2.0 libtatsu libusbmuxd-2.0 libssl-*  libcrypto-* libgcc_s_* libwinpthread-1 libstdc++-6; do
+            for F in /${{ env.dest }}/bin/$P.dll; do test -f "$F" && cp "$F" dest/${{ env.dest }}/bin/; done
+          done
+          # pick up anything else under /$dest that ldd can resolve (best effort)
+          for F in dest/${{ env.dest }}/bin/*.exe dest/${{ env.dest }}/bin/*.dll; do
+            ldd "$F" 2>/dev/null | awk '{print $3}' | grep -i "^/${{ env.dest }}/" | while read D; do cp -n "$D" dest/${{ env.dest }}/bin/; done || true
+          done
+          ls -la dest/${{ env.dest }}/bin/
           tar -C dest -cf idevicerestore.tar ${{ env.dest }}
     - name: publish artifact
       uses: actions/upload-artifact@v6
