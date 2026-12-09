@@ -88,6 +88,7 @@ jobs:
         name: idevicerestore-latest_${{env.target_triplet}}
         path: idevicerestore.tar
   build-macOS:
+    if: false  # macOS builds not needed in this fork
     runs-on: macOS-latest
     steps:
     - name: install dependencies
